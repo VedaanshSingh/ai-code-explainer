@@ -1,27 +1,30 @@
-import os
 import json
+import os
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from google import genai
+from pydantic import BaseModel
 
 
 # ============================================================
-# LOAD ENVIRONMENT VARIABLES
+# ENVIRONMENT
 # ============================================================
 
 load_dotenv()
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not GEMINI_API_KEY:
+    raise RuntimeError("GEMINI_API_KEY is not configured.")
 
 
 # ============================================================
 # GEMINI CLIENT
 # ============================================================
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 
 # ============================================================
@@ -30,7 +33,7 @@ client = genai.Client(
 
 app = FastAPI(
     title="CodeMind AI Code Explainer API",
-    description="Backend API for the CodeMind AI Code Explainer",
+    description="Backend API for CodeMind",
     version="1.0.0",
 )
 
@@ -62,7 +65,7 @@ class CodeRequest(BaseModel):
 
 
 # ============================================================
-# ROOT ENDPOINT
+# ROOT / HEALTH
 # ============================================================
 
 @app.get("/")
@@ -72,12 +75,26 @@ def root():
     }
 
 
+@app.get("/health")
+def health():
+    return {
+        "status": "healthy",
+        "service": "CodeMind Backend"
+    }
+
+
 # ============================================================
-# CODE EXPLANATION ENDPOINT
+# CODE EXPLANATION
 # ============================================================
 
 @app.post("/api/explain")
 def explain_code(request: CodeRequest):
+
+    if not request.code.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Code cannot be empty."
+        )
 
     prompt = f"""
 You are CodeMind, an expert AI code explanation assistant.
@@ -127,61 +144,88 @@ The JSON must have exactly these fields:
     ]
 }}
 
-If there are no issues, return an empty array for "issues".
+IMPORTANT:
 
-Keep explanations beginner-friendly but technically accurate.
+1. Include every meaningful line of code in "line_by_line".
+2. Use the actual line numbers from the supplied code.
+3. Keep explanations beginner-friendly but technically accurate.
+4. If there are no issues, return an empty array for "issues".
+5. Do not add any fields outside the fields specified above.
 
 Here is the code:
 
 {request.code}
 """
 
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.5-flash",
+            contents=prompt,
+        )
+
+    except Exception as e:
+        print("Gemini API error:", str(e))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to generate AI analysis."
+        )
+
+
     # ========================================================
-    # CALL GEMINI
+    # GET GEMINI RESPONSE
     # ========================================================
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash",
-        contents=prompt,
-    )
-
-
-    # ========================================================
-    # PARSE GEMINI RESPONSE
-    # ========================================================
+    if not response.text:
+        raise HTTPException(
+            status_code=500,
+            detail="Gemini returned an empty response."
+        )
 
     response_text = response.text.strip()
+
+
+    # ========================================================
+    # CLEAN POSSIBLE MARKDOWN FENCES
+    # ========================================================
+
+    if response_text.startswith("```json"):
+        response_text = response_text[7:]
+
+    elif response_text.startswith("```"):
+        response_text = response_text[3:]
+
+
+    if response_text.endswith("```"):
+        response_text = response_text[:-3]
+
+    response_text = response_text.strip()
+
+
+    # ========================================================
+    # PARSE JSON
+    # ========================================================
 
     try:
         analysis = json.loads(response_text)
 
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as e:
 
-        # Gemini may occasionally return JSON inside
-        # markdown code fences.
+        print("Gemini returned invalid JSON:")
+        print(response_text)
 
-        cleaned = response_text
-
-        if cleaned.startswith("```json"):
-            cleaned = cleaned[len("```json"):]
-
-        elif cleaned.startswith("```"):
-            cleaned = cleaned[len("```"):]
-
-        if cleaned.endswith("```"):
-            cleaned = cleaned[:-3]
-
-        cleaned = cleaned.strip()
-
-        analysis = json.loads(cleaned)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gemini returned invalid JSON: {str(e)}"
+        )
 
 
     # ========================================================
-    # RETURN RESPONSE TO FRONTEND
+    # RETURN TO FRONTEND
     # ========================================================
 
     return {
         "language": request.language,
         "code": request.code,
-        "analysis": analysis,
+        "analysis": analysis
     }
