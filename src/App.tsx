@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import CodeEditor from "./components/CodeEditor";
 
@@ -52,29 +51,35 @@ function App() {
       date: new Date().toLocaleString(),
     };
 
-    const updated = [item, ...history];
+    setHistory((previousHistory) => {
+      const updated = [item, ...previousHistory];
 
-    setHistory(updated);
+      localStorage.setItem(
+        "codemind_history",
+        JSON.stringify(updated)
+      );
 
-    localStorage.setItem(
-      "codemind_history",
-      JSON.stringify(updated)
-    );
+      return updated;
+    });
   };
 
   // =========================================================
-  // DELETE ONE HISTORY ITEM
+  // DELETE HISTORY ITEM
   // =========================================================
 
   const deleteHistory = (id: number) => {
-    const updated = history.filter((item) => item.id !== id);
+    setHistory((previousHistory) => {
+      const updated = previousHistory.filter(
+        (item) => item.id !== id
+      );
 
-    setHistory(updated);
+      localStorage.setItem(
+        "codemind_history",
+        JSON.stringify(updated)
+      );
 
-    localStorage.setItem(
-      "codemind_history",
-      JSON.stringify(updated)
-    );
+      return updated;
+    });
   };
 
   // =========================================================
@@ -83,7 +88,6 @@ function App() {
 
   const clearHistory = () => {
     setHistory([]);
-
     localStorage.removeItem("codemind_history");
   };
 
@@ -95,7 +99,6 @@ function App() {
     setCode(item.code);
     setLanguage(item.language);
     setExplanation(item.explanation);
-
     setShowHistory(false);
   };
 
@@ -149,28 +152,19 @@ function App() {
 
       console.log("FULL BACKEND RESPONSE:", data);
 
-      /*
-       * Your backend returns:
-       *
-       * {
-       *   analysis: {
-       *      overview,
-       *      logic,
-       *      line_by_line,
-       *      issues,
-       *      improvements,
-       *      complexity
-       *   },
-       *   code,
-       *   language
-       * }
-       */
-
       const result = data.analysis ?? data;
+
+      if (!result) {
+        throw new Error("Empty response from backend");
+      }
 
       setExplanation(result);
 
-      saveToHistory(code, language, result);
+      saveToHistory(
+        code,
+        language,
+        result
+      );
     } catch (error) {
       console.error(error);
 
@@ -228,29 +222,18 @@ function App() {
     if (!explanation) {
       return (
         <div className="empty-analysis">
-          <div className="empty-icon">✦</div>
+          <div className="empty-icon">
+            ✦
+          </div>
 
-          <h2>Ready when you are</h2>
+          <h2>
+            Ready when you are
+          </h2>
 
           <p>
             Add some code on the left and click
             <strong> Explain Code </strong>
             to begin.
-          </p>
-        </div>
-      );
-    }
-
-    if (loading) {
-      return (
-        <div className="empty-analysis">
-          <div className="empty-icon">⟳</div>
-
-          <h2>Gemini is analyzing your code...</h2>
-
-          <p>
-            Understanding your logic and generating
-            a detailed explanation.
           </p>
         </div>
       );
@@ -265,6 +248,7 @@ function App() {
 
         {analysis.overview && (
           <div className="result-section">
+
             <div className="result-title">
               ✦ Overview
             </div>
@@ -272,6 +256,7 @@ function App() {
             <div className="result-text">
               {analysis.overview}
             </div>
+
           </div>
         )}
 
@@ -279,19 +264,26 @@ function App() {
 
         {analysis.logic?.length > 0 && (
           <div className="result-section">
+
             <div className="result-title">
               ◈ Logic
             </div>
 
             <ol className="logic-list">
+
               {analysis.logic.map(
-                (item: string, index: number) => (
+                (
+                  item: string,
+                  index: number
+                ) => (
                   <li key={index}>
                     {item}
                   </li>
                 )
               )}
+
             </ol>
+
           </div>
         )}
 
@@ -299,22 +291,29 @@ function App() {
 
         {analysis.line_by_line?.length > 0 && (
           <div className="result-section">
+
             <div className="result-title">
-              </> Line-by-Line
+              &lt;/&gt; Line-by-Line
             </div>
 
             <div className="line-analysis">
+
               {analysis.line_by_line.map(
-                (item: any, index: number) => (
+                (
+                  item: any,
+                  index: number
+                ) => (
                   <div
                     className="line-analysis-item"
                     key={index}
                   >
+
                     <div className="line-number">
                       {item.line}
                     </div>
 
                     <div className="line-content">
+
                       <code>
                         {item.code}
                       </code>
@@ -322,11 +321,15 @@ function App() {
                       <p>
                         {item.explanation}
                       </p>
+
                     </div>
+
                   </div>
                 )
               )}
+
             </div>
+
           </div>
         )}
 
@@ -334,22 +337,29 @@ function App() {
 
         {analysis.issues?.length > 0 && (
           <div className="result-section">
+
             <div className="result-title">
               ⚠ Issues
             </div>
 
             <div className="issues-list">
+
               {analysis.issues.map(
-                (issue: any, index: number) => (
+                (
+                  issue: any,
+                  index: number
+                ) => (
                   <div
                     className="issue-card"
                     key={index}
                   >
+
                     <div className="issue-severity">
                       {issue.severity}
                     </div>
 
                     <div>
+
                       <strong>
                         {issue.title}
                       </strong>
@@ -357,11 +367,15 @@ function App() {
                       <p>
                         {issue.description}
                       </p>
+
                     </div>
+
                   </div>
                 )
               )}
+
             </div>
+
           </div>
         )}
 
@@ -369,11 +383,13 @@ function App() {
 
         {analysis.improvements?.length > 0 && (
           <div className="result-section">
+
             <div className="result-title">
               ✧ Improvements
             </div>
 
             <ul className="improvement-list">
+
               {analysis.improvements.map(
                 (
                   improvement: string,
@@ -384,7 +400,9 @@ function App() {
                   </li>
                 )
               )}
+
             </ul>
+
           </div>
         )}
 
@@ -392,6 +410,7 @@ function App() {
 
         {analysis.complexity && (
           <div className="result-section">
+
             <div className="result-title">
               ⚡ Complexity
             </div>
@@ -399,17 +418,27 @@ function App() {
             <div className="complexity-grid">
 
               <div className="complexity-card">
-                <span>Time</span>
+
+                <span>
+                  Time
+                </span>
+
                 <strong>
                   {analysis.complexity.time}
                 </strong>
+
               </div>
 
               <div className="complexity-card">
-                <span>Space</span>
+
+                <span>
+                  Space
+                </span>
+
                 <strong>
                   {analysis.complexity.space}
                 </strong>
+
               </div>
 
             </div>
@@ -419,6 +448,7 @@ function App() {
                 {analysis.complexity.explanation}
               </p>
             )}
+
           </div>
         )}
 
@@ -433,9 +463,7 @@ function App() {
   return (
     <div className="app">
 
-      {/* =========================
-          NAVBAR
-      ========================= */}
+      {/* NAVBAR */}
 
       <header className="navbar">
 
@@ -446,6 +474,7 @@ function App() {
           </div>
 
           <div>
+
             <div className="brand-name">
               CodeMind
             </div>
@@ -453,10 +482,10 @@ function App() {
             <div className="brand-subtitle">
               AI Code Explainer
             </div>
+
           </div>
 
         </div>
-
 
         <nav className="nav-links">
 
@@ -473,20 +502,22 @@ function App() {
           </button>
 
           <div className="status">
+
             <span className="status-dot"></span>
+
             AI Ready
+
           </div>
 
         </nav>
 
       </header>
 
-
-      {/* =========================
-          MAIN
-      ========================= */}
+      {/* MAIN */}
 
       <main className="main">
+
+        {/* HERO */}
 
         <section className="hero">
 
@@ -511,20 +542,18 @@ function App() {
 
         </section>
 
-
-        {/* =========================
-            WORKSPACE
-        ========================= */}
+        {/* WORKSPACE */}
 
         <section className="workspace">
 
-          {/* CODE */}
+          {/* CODE PANEL */}
 
           <div className="panel">
 
             <div className="panel-header">
 
               <div>
+
                 <span className="panel-title">
                   Your Code
                 </span>
@@ -532,8 +561,8 @@ function App() {
                 <span className="panel-description">
                   Paste or type your code
                 </span>
-              </div>
 
+              </div>
 
               <select
                 value={language}
@@ -566,7 +595,6 @@ function App() {
 
             </div>
 
-
             <div className="editor">
 
               <CodeEditor
@@ -576,7 +604,6 @@ function App() {
               />
 
             </div>
-
 
             <div className="editor-footer">
 
@@ -592,10 +619,7 @@ function App() {
 
           </div>
 
-
-          {/* =========================
-              AI ANALYSIS
-          ========================= */}
+          {/* AI PANEL */}
 
           <div className="panel analysis-panel">
 
@@ -612,23 +636,32 @@ function App() {
                 </div>
 
                 <div className="panel-description">
+
                   {loading
                     ? "Gemini is analyzing your code"
                     : explanation
                     ? "Analysis complete"
                     : "Your explanation will appear here"}
+
                 </div>
 
               </div>
 
             </div>
 
-
-            <div className="empty-analysis">
+            <div className="analysis-content">
 
               {loading ? (
-                <>
-                  <div className="empty-icon">
+
+                <div className="empty-analysis">
+
+                  <div
+                    className="empty-icon"
+                    style={{
+                      animation:
+                        "spin 1s linear infinite",
+                    }}
+                  >
                     ⟳
                   </div>
 
@@ -640,9 +673,13 @@ function App() {
                     Understanding your logic and
                     generating insights.
                   </p>
-                </>
+
+                </div>
+
               ) : (
+
                 renderExplanation()
+
               )}
 
             </div>
@@ -651,10 +688,7 @@ function App() {
 
         </section>
 
-
-        {/* =========================
-            ACTION
-        ========================= */}
+        {/* ACTION */}
 
         <div className="action-area">
 
@@ -665,7 +699,9 @@ function App() {
           >
 
             <span>
-              {loading ? "⟳" : "✦"}
+              {loading
+                ? "⟳"
+                : "✦"}
             </span>
 
             {loading
@@ -674,14 +710,19 @@ function App() {
 
           </button>
 
-
           <div className="shortcut">
 
-            <kbd>Ctrl</kbd>
+            <kbd>
+              Ctrl
+            </kbd>
 
-            <span>+</span>
+            <span>
+              +
+            </span>
 
-            <kbd>Enter</kbd>
+            <kbd>
+              Enter
+            </kbd>
 
             <span>
               to explain
@@ -692,7 +733,6 @@ function App() {
         </div>
 
       </main>
-
 
       {/* =====================================================
           HISTORY MODAL
@@ -738,7 +778,6 @@ function App() {
 
               </div>
 
-
               <button
                 className="history-close"
                 onClick={() =>
@@ -749,7 +788,6 @@ function App() {
               </button>
 
             </div>
-
 
             {/* CONTENT */}
 
@@ -786,18 +824,15 @@ function App() {
                       onClick={() =>
                         loadHistory(item)
                       }
-                      style={{
-                        cursor: "pointer",
-                      }}
                     >
 
                       <div className="history-card-icon">
-                        {item.language ===
-                        "python"
+
+                        {item.language === "python"
                           ? "🐍"
                           : "</>"}
-                      </div>
 
+                      </div>
 
                       <div className="history-card-main">
 
@@ -815,23 +850,22 @@ function App() {
 
                           </div>
 
-
                           <div className="history-card-date">
                             {item.date}
                           </div>
 
                         </div>
 
-
                         <div className="history-code-preview">
+
                           {item.code.length > 450
                             ? item.code.slice(
                                 0,
                                 450
                               ) + "..."
                             : item.code}
-                        </div>
 
+                        </div>
 
                         <div className="history-card-footer">
 
@@ -846,7 +880,6 @@ function App() {
                         </div>
 
                       </div>
-
 
                       <button
                         className="history-delete"
@@ -869,19 +902,21 @@ function App() {
 
             </div>
 
-
             {/* FOOTER */}
 
             <div className="history-modal-footer">
 
               <span>
+
                 {history.length}{" "}
+
                 {history.length === 1
                   ? "analysis"
-                  : "analyses"}{" "}
-                saved locally
-              </span>
+                  : "analyses"}
 
+                {" "}saved locally
+
+              </span>
 
               {history.length > 0 && (
 
@@ -907,4 +942,3 @@ function App() {
 }
 
 export default App;
-
